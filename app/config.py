@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     github_token: str = ""
     db_path: str = "data/ghinsight.db"
     max_rows: int = 200
+    mock_llm: bool = False
 
 
 settings = Settings()

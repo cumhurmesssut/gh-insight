@@ -33,6 +33,9 @@ def _strip_fences(text: str) -> str:
 
 
 def question_to_sql(question: str) -> str:
+    if settings.mock_llm:
+        return _mock_sql(question)
+
     resp = _client().messages.create(
         model=settings.llm_model,
         max_tokens=500,
@@ -41,8 +44,36 @@ def question_to_sql(question: str) -> str:
     )
     return _strip_fences(resp.content[0].text)
 
+def _mock_sql(question: str) -> str:
+    q = question.lower()
+    if "yıldız" in q:
+        return (
+            "SELECT full_name, stars FROM repos "
+            "ORDER BY stars DESC LIMIT 5"
+        )
+    if "commit" in q:
+        return (
+            "SELECT author, COUNT(*) AS commits FROM commits "
+            "WHERE committed_at >= date('now', '-30 days') "
+            "GROUP BY author ORDER BY commits DESC LIMIT 5"
+        )
+    if "kapanma" in q:
+        return (
+            "SELECT ROUND(AVG(julianday(closed_at) - julianday(created_at)), 2) "
+            "AS avg_days FROM issues "
+            "WHERE state = 'closed' AND is_pull_request = 0 "
+            "AND closed_at IS NOT NULL"
+        )
+    if "issue" in q:
+        return (
+            "SELECT state, COUNT(*) AS n FROM issues "
+            "WHERE is_pull_request = 0 GROUP BY state"
+        )
+    return "SELECT 1 AS ok"
 
 def summarize(question: str, sql: str, rows: list[dict]) -> str:
+    if settings.mock_llm:
+        return f"(MOCK) Bu soru için {len(rows)} satır döndü."
     preview = rows[:30]
     resp = _client().messages.create(
         model=settings.llm_model,
